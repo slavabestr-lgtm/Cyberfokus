@@ -1,8 +1,15 @@
+import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { CircleX, AlertTriangle } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import { ArrowDown, ArrowRight, CalendarDays, Check, ChevronDown, Clock3, Gamepad2, Headphones, Heart, Menu, Monitor, ShieldCheck, Sparkles, User, Users, X, Zap } from 'lucide-react'
 import { rooms, seatNames, type Room } from './data/rooms'
 import { supabase } from './lib/supabase'
+import {
+  loadAvailability,
+  getSeatAvailability,
+  type AvailabilityBooking
+} from './lib/availability'
 import { DONATE_LABEL, DONATE_URL } from './lib/donate'
 import { AuthModal } from './components/AuthModal'
 import { ProfilePage } from './pages/ProfilePage'
@@ -46,7 +53,6 @@ const mapRowToBooking = (row: BookingRow): Booking => ({
 function App() {
   const [page, setPage] = useState<PageId>('home')
   const [selectedRoom, setSelectedRoom] = useState('hall')
-  const [bookingOpen, setBookingOpen] = useState(false)
   const [authOpen, setAuthOpen] = useState(false)
   const [session, setSession] = useState<Session | null>(null)
   const [profileName, setProfileName] = useState('')
@@ -54,6 +60,15 @@ function App() {
   const [bookings, setBookings] = useState<Booking[]>([])
   const [mobileMenu, setMobileMenu] = useState(false)
   const [toast, setToast] = useState('')
+  const [toastType, setToastType] = useState<'success' | 'error' | 'warning'>('success')
+
+  const notify = (
+    message: string,
+    type: 'success' | 'error' | 'warning' = 'success'
+  ) => {
+    setToastType(type)
+    setToast(message)
+  }
 
   const isAdmin = Boolean(session && role === 'admin')
 
@@ -108,17 +123,17 @@ function App() {
     }
   }, [loadProfileMeta, loadBookingsFromDb])
 
-  useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(''), 3000); return () => window.clearTimeout(timer) }, [toast])
+  useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(''), 5000); return () => window.clearTimeout(timer) }, [toast])
   useEffect(() => {
     if (page === 'admin' && !isAdmin) {
       setPage('home')
     }
   }, [page, isAdmin])
 
-  const openBooking = (roomId = 'hall') => { setSelectedRoom(roomId); setBookingOpen(false); setPage('booking'); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  const openBooking = (roomId = 'hall') => { setSelectedRoom(roomId); setPage('booking'); window.scrollTo({ top: 0, behavior: 'smooth' }) }
 
   const saveBooking = async (booking: Booking) => {
-    const { data, error } = await supabase
+    const query = supabase
       .from('bookings')
       .insert({
         user_id: session?.user?.id ?? null,
@@ -131,34 +146,47 @@ function App() {
         booking_time: booking.time,
         hours: booking.hours,
       })
-      .select('id, user_id, name, phone, room_id, target, mode, booking_date, booking_time, hours, created_at')
-      .single()
+
+    // Гость создаёт бронь без чтения таблицы
+    // Авторизованный клиент получает свою запись
+    const { data, error } = session
+      ? await query
+          .select('id, user_id, name, phone, room_id, target, mode, booking_date, booking_time, hours, created_at')
+          .single()
+      : await query
 
     if (error) {
-      setToast('Ошибка сохранения брони: ' + error.message)
+      console.error('Booking error:', error)
+
+      if (error.code === '23P01') {
+        notify('Выбранное место уже занято. Выбери другое время.', 'warning')
+      } else if (error.code === '42501') {
+        notify('Недостаточно прав для бронирования.', 'error')
+      } else {
+        notify('Не удалось создать бронирование. Попробуй ещё раз.', 'error')
+      }
       return
     }
     if (data && session?.user) {
       setBookings(current => [mapRowToBooking(data as BookingRow), ...current])
     }
-    setBookingOpen(false)
     setPage(session ? 'profile' : 'home')
-    setToast('Бронирование сохранено в базе!')
+    notify('Бронирование успешно создано!')
   }
 
   const removeBooking = async (id: string) => {
     const { error } = await supabase.from('bookings').delete().eq('id', id)
     if (error) {
-      setToast('Не удалось удалить: ' + error.message)
+      notify('Не удалось удалить бронирование.', 'error')
       return
     }
     setBookings(current => current.filter(item => item.id !== id))
-    setToast('Бронирование удалено')
+    notify('Бронирование удалено')
   }
 
   const navigate = (next: PageId) => {
     if (next === 'admin' && !isAdmin) {
-      setToast('Доступ к панели только у администратора')
+      notify('Доступ к панели только у администратора', 'warning')
       return
     }
     setPage(next)
@@ -178,7 +206,7 @@ function App() {
   return <div className="app-shell">
     <div className="ambient ambient-one"/><div className="ambient ambient-two"/>
     <Header page={page} navigate={navigate} mobileMenu={mobileMenu} setMobileMenu={setMobileMenu} session={session} profileName={profileName} isAdmin={isAdmin} onAccountClick={handleAccountClick}/>
-    {page === 'home' ? <Home navigate={navigate} openBooking={openBooking} bookingsCount={bookings.length}/> : page === 'booking' ? <BookingPage rooms={rooms} bookings={bookings} selectedRoom={selectedRoom} setSelectedRoom={setSelectedRoom} onSubmit={saveBooking} onBack={() => navigate('home')}/> : page === 'profile' ? <ProfilePage session={session} bookings={bookings} onBack={() => navigate('home')} onOpenAuth={() => setAuthOpen(true)} onOpenBooking={() => openBooking('hall')} onToast={msg => setToast(msg)} onProfileSaved={() => loadProfileMeta(session?.user?.id)}/> : isAdmin ? <AdminPage bookings={bookings} removeBooking={removeBooking} onBack={() => navigate('home')}/> : <Home navigate={navigate} openBooking={openBooking} bookingsCount={bookings.length}/>}
+    {page === 'home' ? <Home navigate={navigate} openBooking={openBooking} bookingsCount={bookings.length}/> : page === 'booking' ? <BookingPage rooms={rooms} bookings={bookings} selectedRoom={selectedRoom} setSelectedRoom={setSelectedRoom} onSubmit={saveBooking} onBack={() => navigate('home')}/> : page === 'profile' ? <ProfilePage session={session} bookings={bookings} onBack={() => navigate('home')} onOpenAuth={() => setAuthOpen(true)} onOpenBooking={() => openBooking('hall')} onToast={msg => notify(msg, /ошибк|не удалось|неверн|error|invalid/i.test(msg) ? 'error' : 'success')} onProfileSaved={() => loadProfileMeta(session?.user?.id)}/> : isAdmin ? <AdminPage bookings={bookings} removeBooking={removeBooking} onBack={() => navigate('home')}/> : <Home navigate={navigate} openBooking={openBooking} bookingsCount={bookings.length}/>}
     <div className="container" style={{ paddingBottom: 24 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 14, padding: "18px 22px", borderRadius: 18, background: "linear-gradient(135deg, rgba(139,92,246,0.14), rgba(236,72,153,0.08))", border: "1px solid rgba(139,92,246,0.28)" }}>
         <div>
@@ -191,9 +219,21 @@ function App() {
       </div>
     </div>
     <Footer navigate={navigate}/>
-    {bookingOpen && <BookingModal rooms={rooms} bookings={bookings} initialRoom={selectedRoom} onClose={() => setBookingOpen(false)} onSubmit={saveBooking}/>}
-    {authOpen && <AuthModal session={session} onClose={() => setAuthOpen(false)} onToast={msg => setToast(msg)}/>}
-    {toast && <div className="toast"><Check size={17}/>{toast}</div>}
+    {authOpen && <AuthModal session={session} onClose={() => setAuthOpen(false)} onToast={msg => notify(msg, /ошибк|не удалось|неверн|error|invalid/i.test(msg) ? 'error' : 'success')}/>}
+    {toast && createPortal(
+    <div
+      className={`toast toast-${toastType}`}
+      role={toastType === 'success' ? 'status' : 'alert'}
+    >
+      {toastType === 'error'
+        ? <CircleX size={19}/>
+        : toastType === 'warning'
+          ? <AlertTriangle size={19}/>
+          : <Check size={19}/>}
+      <span>{toast}</span>
+    </div>,
+    document.body
+  )}
   </div>
 }
 
@@ -241,23 +281,84 @@ function BookingPage({ rooms: allRooms, bookings, selectedRoom, setSelectedRoom,
 function BookingForm({ rooms: allRooms, bookings, selectedRoom, setSelectedRoom, onSubmit }: { rooms: Room[]; bookings: Booking[]; selectedRoom: string; setSelectedRoom: (id: string) => void; onSubmit: (b: Booking) => void }) {
   const [mode,setMode] = useState<'seat'|'whole'>('seat'); const [seat,setSeat] = useState(''); const [date,setDate] = useState(new Date().toISOString().slice(0,10)); const [time,setTime] = useState('18:00'); const [hours,setHours] = useState(2); const [name,setName] = useState(''); const [phone,setPhone] = useState(''); const [error,setError] = useState('')
   const room = allRooms.find(r=>r.id===selectedRoom) || allRooms[0]
-  const bookedTargets = useMemo(() => bookings.filter(b=>b.roomId===room.id && b.date===date && b.time===time).map(b=>b.mode==='whole'?'__whole__':b.target),[bookings,room.id,date,time])
-  const targets = seatNames(room); const wholeTaken = bookedTargets.includes('__whole__'); const freeCount = wholeTaken ? 0 : targets.filter(t=>!bookedTargets.includes(t)).length
+  const [schedule, setSchedule] = useState<AvailabilityBooking[]>([])
+  const [loadedDate, setLoadedDate] = useState('')
+  const [scheduleError, setScheduleError] = useState(false)
+
+  // Обновляем общее расписание каждые 10 секунд
+  useEffect(() => {
+    let active = true
+    let busy = false
+    setLoadedDate('')
+    setScheduleError(false)
+
+    const refresh = async () => {
+      if (!date || busy) return
+      busy = true
+
+      try {
+        const data = await loadAvailability(date)
+        if (active) {
+          setSchedule(data)
+          setLoadedDate(date)
+          setScheduleError(false)
+        }
+      } catch {
+        if (active) {
+          setScheduleError(true)
+          setLoadedDate('')
+        }
+      } finally {
+        busy = false
+      }
+    }
+
+    void refresh()
+    const timer = window.setInterval(refresh, 10000)
+
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
+  }, [date])
+
+  const scheduleReady =
+    !!date && loadedDate === date && !scheduleError
+
+  const seatStatuses = useMemo(() => {
+    return Object.fromEntries(
+      seatNames(room).map(target => [
+        target,
+        scheduleReady
+          ? getSeatAvailability(
+              schedule, room.id, target,
+              date, time, hours
+            )
+          : {
+              taken: true,
+              label: scheduleError
+                ? 'Ошибка загрузки'
+                : 'Загрузка...'
+            }
+      ])
+    )
+  }, [
+    schedule, room, date, time,
+    hours, scheduleReady, scheduleError
+  ])
+
+  const bookedTargets = seatNames(room).filter(
+    target => seatStatuses[target].taken
+  )
+  const targets = seatNames(room); const wholeTaken = bookedTargets.length === room.seats; const freeCount = wholeTaken ? 0 : targets.filter(t=>!bookedTargets.includes(t)).length
   useEffect(()=>{setSeat('');setMode('seat')},[selectedRoom])
-  const canBook = mode==='whole' ? !wholeTaken && freeCount===room.seats : !!seat && !wholeTaken && !bookedTargets.includes(seat)
+  const canBook = scheduleReady && (mode==='whole' ? freeCount===room.seats : !!seat && !bookedTargets.includes(seat))
   const submit = () => { if(!name.trim() || !phone.trim()) {setError('Заполни имя и телефон.');return} if(!canBook){setError('Это место уже занято на выбранное время.');return} setError(''); onSubmit({id:crypto.randomUUID(),name:name.trim(),phone:phone.trim(),roomId:room.id,target:mode==='whole'?'Вся комната':seat,mode,date,time,hours,created:new Date().toISOString()}) }
   return <div className="booking-layout"><div className="booking-main"><section className="booking-panel"><div className="panel-heading"><span className="step-number">01</span><div><h3>Игровая зона</h3><p>Выбери пространство для игры</p></div></div><div className="room-select-grid">{allRooms.map(r=><button key={r.id} className={`room-option ${selectedRoom===r.id?'selected':''}`} onClick={()=>setSelectedRoom(r.id)}><span className="room-option-icon">{r.type==='ps'?<Gamepad2/>:<Monitor/>}</span><span><b>{r.name}</b><small>{r.type==='ps'?'PlayStation 5':`${r.seats} игровых мест`}</small></span><span className="option-check">{selectedRoom===r.id&&<Check size={15}/>}</span></button>)}</div></section>
-    <section className="booking-panel"><div className="panel-heading"><span className="step-number">02</span><div><h3>Формат бронирования</h3><p>Выбери место или забронируй комнату целиком</p></div></div><div className="mode-switch"><button className={mode==='seat'?'active':''} onClick={()=>setMode('seat')}><Monitor size={17}/> Отдельное место</button><button className={mode==='whole'?'active':''} onClick={()=>setMode('whole')}><Users size={17}/> Вся комната</button></div>{mode==='seat' ? <><div className="seat-legend"><span><i className="legend-free"/> Свободно</span><span><i className="legend-taken"/> Занято</span><span><i className="legend-picked"/> Выбрано</span></div><div className={`seat-grid ${room.seats>10?'large-seat-grid':''}`}>{targets.map((target,i)=>{const taken=wholeTaken||bookedTargets.includes(target);return <button key={target} disabled={taken} className={`seat ${seat===target?'picked':''} ${taken?'taken':''}`} onClick={()=>setSeat(target)}><Monitor size={17}/><b>{room.type==='ps'?'PS5':`PC-${String(i+1).padStart(2,'0')}`}</b><small>{taken?'Занято':seat===target?'Выбрано':'Свободно'}</small></button>})}</div></> : <div className={`whole-room-box ${wholeTaken?'unavailable':''}`}><div className="whole-room-icon"><Users size={28}/></div><div><b>{room.name} целиком</b><p>{wholeTaken?'Комната занята на выбранное время':`Все ${room.seats} ${room.type==='ps'?'консольная зона':'мест'} будут закреплены за вами.`}</p></div><span className="availability-pill">{wholeTaken?'Занято':'Доступно'}</span></div>}</section>
+    <section className="booking-panel"><div className="panel-heading"><span className="step-number">02</span><div><h3>Формат бронирования</h3><p>Выбери место или забронируй комнату целиком</p></div></div><div className="mode-switch"><button className={mode==='seat'?'active':''} onClick={()=>setMode('seat')}><Monitor size={17}/> Отдельное место</button><button className={mode==='whole'?'active':''} onClick={()=>setMode('whole')}><Users size={17}/> Вся комната</button></div>{mode==='seat' ? <><div className="seat-legend"><span><i className="legend-free"/> Свободно</span><span><i className="legend-taken"/> Занято</span><span><i className="legend-picked"/> Выбрано</span></div><div className={`seat-grid ${room.seats>10?'large-seat-grid':''}`}>{targets.map((target,i)=>{const taken=wholeTaken||bookedTargets.includes(target);return <button key={target} disabled={taken} className={`seat ${seat===target?'picked':''} ${taken?'taken':''}`} onClick={()=>setSeat(target)}><Monitor size={17}/><b>{room.type==='ps'?'PS5':`PC-${String(i+1).padStart(2,'0')}`}</b><small style={{whiteSpace:'normal',textAlign:'center'}}>{!taken && seat===target?'Выбрано · '+seatStatuses[target].label:seatStatuses[target].label}</small></button>})}</div></> : <div className={`whole-room-box ${freeCount!==room.seats?'unavailable':''}`}><div className="whole-room-icon"><Users size={28}/></div><div><b>{room.name} целиком</b><p>{!scheduleReady?'Проверяем расписание':freeCount!==room.seats?'Некоторые места заняты на выбранный период':`Все ${room.seats} ${room.type==='ps'?'консольная зона':'мест'} будут закреплены за вами.`}</p></div><span className="availability-pill">{!scheduleReady?'Проверка':freeCount!==room.seats?'Недоступно':'Доступно'}</span></div>}</section>
     <section className="booking-panel"><div className="panel-heading"><span className="step-number">03</span><div><h3>Дата и время</h3><p>Когда планируешь играть?</p></div></div><div className="datetime-grid"><label className="field-label">Дата<input type="date" min={new Date().toISOString().slice(0,10)} value={date} onChange={e=>setDate(e.target.value)}/></label><label className="field-label">Начало<select value={time} onChange={e=>setTime(e.target.value)}>{Array.from({length:24},(_,i)=>`${String(i).padStart(2,'0')}:00`).map(t=><option key={t}>{t}</option>)}</select></label><label className="field-label">Длительность<select value={hours} onChange={e=>setHours(Number(e.target.value))}>{[1,2,3,4,5,6,8,10,12].map(h=><option key={h} value={h}>{h} {h===1?'час':h<5?'часа':'часов'}</option>)}</select></label></div></section>
-    <section className="booking-panel"><div className="panel-heading"><span className="step-number">04</span><div><h3>Контактные данные</h3><p>Оставь информацию для заявки</p></div></div><div className="datetime-grid"><label className="field-label">Твоё имя<input placeholder="Как к тебе обращаться?" value={name} onChange={e=>setName(e.target.value)}/></label><label className="field-label">Телефон<input type="tel" placeholder="+7 (___) ___-__-__" value={phone} onChange={e=>setPhone(e.target.value)}/></label></div>{error&&<div className="form-error">{error}</div>}<button className="btn btn-primary submit-booking" onClick={submit}>Создать демо-бронирование <ArrowRight size={18}/></button><p className="form-disclaimer">Это демонстрация интерфейса. Заявка сохраняется только в этом браузере и не отправляется в клуб.</p></section></div>
+    <section className="booking-panel"><div className="panel-heading"><span className="step-number">04</span><div><h3>Контактные данные</h3><p>Оставь информацию для заявки</p></div></div><div className="datetime-grid"><label className="field-label">Твоё имя<input placeholder="Как к тебе обращаться?" value={name} onChange={e=>setName(e.target.value)}/></label><label className="field-label">Телефон<input type="tel" placeholder="+7 (___) ___-__-__" value={phone} onChange={e=>setPhone(e.target.value)}/></label></div>{error&&<div className="form-error">{error}</div>}<button className="btn btn-primary submit-booking" disabled={!canBook} onClick={submit}>Создать демо-бронирование <ArrowRight size={18}/></button><p className="form-disclaimer">Тестовое бронирование сохраняется в общей базе данных. Реальная оплата не производится.</p></section></div>
     <aside className="booking-summary"><div className="summary-top"><span className="eyebrow">YOUR SESSION</span><h3>ТВОЁ <span>БРОНИРОВАНИЕ</span></h3></div><div className="summary-room"><div className="summary-room-icon">{room.type==='ps'?<Gamepad2/>:<Monitor/>}</div><div><b>{room.name}</b><small>{room.type==='ps'?'PlayStation 5':`${room.seats} игровых мест`}</small></div></div><div className="summary-lines"><div><span>Формат</span><b>{mode==='whole'?'Вся комната':'Одно место'}</b></div><div><span>Место</span><b>{mode==='whole'?'Вся комната':seat?`PC ${seat.split('-').pop()}`:'Не выбрано'}</b></div><div><span>Дата</span><b>{date?new Date(`${date}T12:00:00`).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}):'—'}</b></div><div><span>Начало</span><b>{time}</b></div><div><span>Длительность</span><b>{hours} ч.</b></div><div><span>Доступно мест</span><b>{freeCount} / {room.seats}</b></div></div><div className="summary-total"><span>Демо-стоимость</span><strong>{(room.price*hours*(mode==='whole'?room.seats:1)).toLocaleString('ru-RU')} ₽</strong></div><div className="summary-safe"><ShieldCheck size={17}/><span>Без оплаты. Тестовая заявка для демонстрации.</span></div></aside></div>
-}
-
-function BookingModal({ rooms: allRooms, bookings, initialRoom, onClose, onSubmit }: { rooms: Room[]; bookings: Booking[]; initialRoom: string; onClose: () => void; onSubmit: (b: Booking) => void }) {
-  const [roomId,setRoomId]=useState(initialRoom);const [mode,setMode]=useState<'seat'|'whole'>('seat');const [target,setTarget]=useState('');const [date,setDate]=useState(new Date().toISOString().slice(0,10));const [time,setTime]=useState('18:00');const [hours,setHours]=useState(2);const [name,setName]=useState('');const [phone,setPhone]=useState('');const [error,setError]=useState('')
-  const room=allRooms.find(r=>r.id===roomId)||allRooms[0];const booked=bookings.filter(b=>b.roomId===roomId&&b.date===date&&b.time===time);const isWhole=booked.some(b=>b.mode==='whole');const targets=seatNames(room);const occupied=booked.filter(b=>b.mode==='seat').map(b=>b.target);const free=targets.filter(t=>!occupied.includes(t));const available= !isWhole && (mode==='whole'?free.length===room.seats:!!target&&free.includes(target))
-  const submit=()=>{if(!name.trim()||!phone.trim()){setError('Укажи имя и телефон.');return}if(!available){setError('Выбранный вариант уже занят.');return}onSubmit({id:crypto.randomUUID(),name:name.trim(),phone:phone.trim(),roomId,target:mode==='whole'?'Вся комната':target,mode,date,time,hours,created:new Date().toISOString()})}
-  return <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}><div className="booking-modal"><div className="modal-head"><div><div className="eyebrow">QUICK BOOKING</div><h2>ЗАБРОНИРОВАТЬ <span>МЕСТО</span></h2></div><button className="modal-close" onClick={onClose}><X/></button></div><div className="modal-content"><label className="field-label">Игровая зона<select value={roomId} onChange={e=>{setRoomId(e.target.value);setTarget('')}}>{allRooms.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label><div className="mode-switch compact"><button className={mode==='seat'?'active':''} onClick={()=>setMode('seat')}>Отдельное место</button><button className={mode==='whole'?'active':''} onClick={()=>setMode('whole')}>Вся комната</button></div>{mode==='seat'&&<div className="modal-seats">{targets.map((t,i)=><button key={t} disabled={isWhole||occupied.includes(t)} className={target===t?'picked':''} onClick={()=>setTarget(t)}>{room.type==='ps'?'PS5':`PC ${i+1}`}</button>)}</div>}<div className="datetime-grid"><label className="field-label">Дата<input type="date" min={new Date().toISOString().slice(0,10)} value={date} onChange={e=>setDate(e.target.value)}/></label><label className="field-label">Время<select value={time} onChange={e=>setTime(e.target.value)}>{Array.from({length:24},(_,i)=>`${String(i).padStart(2,'0')}:00`).map(t=><option key={t}>{t}</option>)}</select></label></div><label className="field-label">Продолжительность<select value={hours} onChange={e=>setHours(Number(e.target.value))}>{[1,2,3,4,5,6,8,10,12].map(h=><option key={h} value={h}>{h} ч.</option>)}</select></label><div className="datetime-grid"><label className="field-label">Имя<input value={name} onChange={e=>setName(e.target.value)} placeholder="Твоё имя"/></label><label className="field-label">Телефон<input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Номер телефона"/></label></div>{error&&<div className="form-error">{error}</div>}<div className="modal-total"><span>Демо-стоимость</span><b>{(room.price*hours*(mode==='whole'?room.seats:1)).toLocaleString('ru-RU')} ₽</b></div><button className="btn btn-primary submit-booking" disabled={!available} onClick={submit}>{available?'Подтвердить демо-бронирование':'Выбранное место недоступно'} <ArrowRight size={17}/></button><p className="form-disclaimer">Демонстрационная заявка. Реального бронирования и оплаты нет.</p></div></div></div>
 }
 
 function AdminPage({ bookings, removeBooking, onBack }: { bookings: Booking[]; removeBooking: (id:string)=>void; onBack: ()=>void }) {
