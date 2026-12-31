@@ -1,0 +1,214 @@
+/* Изолированные стили демо-каталога. */
+.cf-games {
+  padding-top: 85px;
+  padding-bottom: 85px;
+  position: relative;
+}
+.cf-games-head { margin-bottom: 18px; }
+.cf-games-demo-note {
+  padding: 12px 15px;
+  margin: 0 0 24px;
+  border: 1px solid #9c79ef4f;
+  border-radius: 9px;
+  background: #1c182a;
+  color: #cbc1de;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.cf-games-demo-note strong { color: #e2d4ff; }
+.cf-games-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
+  align-items: start;
+  gap: 20px;
+}
+.cf-games-catalog { min-width: 0; }
+.cf-games-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, .55fr);
+  gap: 12px;
+}
+.cf-games label {
+  display: grid;
+  gap: 6px;
+  color: #c8c9d5;
+  font-size: 12px;
+  font-weight: 700;
+}
+.cf-games input, .cf-games select {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  background: #11131d;
+  border: 1px solid #373a4b;
+  color: #f0eef9;
+  border-radius: 8px;
+  padding: 9px 13px;
+  color-scheme: dark;
+  font-size: 14px;
+}
+.cf-games input::placeholder { color: #9498ad; }
+.cf-games-search-wrap { display: flex; position: relative; }
+.cf-games-search-wrap > svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: #a88aff;
+  pointer-events: none;
+}
+.cf-games-search-wrap input { padding-left: 37px; }
+.cf-games-count { margin: 14px 0 12px; font-size: 12px; color: #a7aabd; }
+.cf-games-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.cf-games-card {
+  background: linear-gradient(145deg, #171a28, #10121b);
+  border: 1px solid #ffffff17;
+  border-radius: 12px;
+  min-width: 0;
+  overflow: hidden;
+}
+.cf-games-card-art {
+  height: 85px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 17px;
+  color: #b7a0fd;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 21px, #ffffff08 21px 22px),
+    linear-gradient(120deg, #46346b, #1a2137);
+}
+.cf-games-card:nth-child(even) .cf-games-card-art {
+  color: #72dcf5;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 21px, #ffffff08 21px 22px),
+    linear-gradient(120deg, #214661, #25213a);
+}
+.cf-games-card-art span {
+  color: #e5e0ee;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  white-space: nowrap;
+}
+.cf-games-card-body { display: grid; gap: 14px; padding: 14px; }
+.cf-games-card h3 {
+  color: #f4f3fc;
+  margin: 4px 0 0;
+  font-size: 17px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.cf-games-card small {
+  color: #a6a6ba;
+  font-weight: 700;
+  font-size: 11px;
+}
+.cf-games-action {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid #8e75d58c;
+  background: #28223d;
+  color: #e1d5ff;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+  transition: background .2s, border-color .2s;
+}
+.cf-games-action:hover { background: #393051; border-color: #b6a0fa; }
+.cf-games-action-active { background: #1b392f; color: #a4f0ce; border-color: #57bd98; }
+.cf-games-action-active:hover { background: #285044; border-color: #80d5b5; }
+.cf-games-wish-panel {
+  background: linear-gradient(145deg, #171a28, #11131c);
+  border: 1px solid #ffffff1a;
+  border-radius: 13px;
+  padding: 20px;
+}
+.cf-games-wish-heading { display: flex; align-items: center; gap: 12px; }
+.cf-games-wish-icon {
+  display: grid;
+  flex: 0 0 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 10px;
+  background: #302544;
+  color: #c7a6fd;
+}
+.cf-games-wish-heading h3 { margin: 0 0 3px; font-size: 18px; }
+.cf-games-wish-heading > div > span { color: #a7aabd; font-size: 12px; }
+.cf-games-help, .cf-games-wish-empty, .cf-games-empty p {
+  color: #aeb1c5;
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 14px 0;
+}
+.cf-games-custom-form { display: grid; gap: 9px; }
+.cf-games-wish-list {
+  list-style: none;
+  padding: 0;
+  margin: 17px 0 12px;
+}
+.cf-games-wish-list li {
+  border-top: 1px solid #ffffff16;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  color: #efeffb;
+  font-size: 13px;
+}
+.cf-games-wish-list li > span { overflow-wrap: anywhere; min-width: 0; }
+.cf-games-remove {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  min-height: 44px;
+  border: 1px solid #544262;
+  background: #272137;
+  color: #debaf6;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.cf-games-remove:hover { background: #45304e; }
+.cf-games-error { margin: 5px 0; color: #ffb6c1; font-size: 12px; line-height: 1.5; }
+.cf-games-feedback { color: #d3caea; margin: 12px 0 0; font-size: 12px; line-height: 1.5; }
+.cf-games-feedback:empty { margin: 0; }
+.cf-games-empty {
+  border: 1px dashed #81719780;
+  border-radius: 12px;
+  padding: 25px 20px;
+  text-align: center;
+  color: #f3edff;
+}
+.cf-games :is(button,input,select):focus-visible {
+  outline: 2px solid #d5c4ff;
+  outline-offset: 3px;
+}
+@media (max-width: 900px) {
+  .cf-games-layout { grid-template-columns: minmax(0, 1fr) minmax(240px, 280px); gap: 14px; }
+  .cf-games-wish-panel { padding: 15px; }
+}
+@media (max-width: 740px) {
+  .cf-games { padding-top: 60px; padding-bottom: 60px; }
+  .cf-games-layout { grid-template-columns: 1fr; }
+  .cf-games-wish-panel { padding: 18px; }
+}
+@media (max-width: 440px) {
+  .cf-games-filters { grid-template-columns: 1fr; }
+  .cf-games-grid { grid-template-columns: 1fr; }
+  .cf-games-card-art { height: 68px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cf-games-action { transition: none; }
+}

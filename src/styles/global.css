@@ -36,3 +36,30 @@
   color: #fcd34d;
 }
 
+
+
+/* Financial journal reset button */
+.btn.journal-reset-button {
+  background: rgba(139, 92, 246, 0.10);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  color: #c4b5fd;
+  box-shadow: none;
+  transition: background 0.2s ease,
+              border-color 0.2s ease,
+              color 0.2s ease;
+}
+
+.btn.journal-reset-button:hover {
+  background: rgba(139, 92, 246, 0.22);
+  border-color: rgba(167, 139, 250, 0.7);
+  color: #ffffff;
+}
+
+.btn.journal-reset-button:active {
+  background: rgba(139, 92, 246, 0.30);
+}
+
+.btn.journal-reset-button:focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 3px;
+}

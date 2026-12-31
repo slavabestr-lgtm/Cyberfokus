@@ -1,0 +1,201 @@
+.party-planner {
+  padding-top: 65px;
+  padding-bottom: 95px;
+}
+.party-planner-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 18px;
+  align-items: start;
+}
+.party-planner-controls,
+.party-planner-results {
+  border: 1px solid #ffffff14;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #151824, #10121a);
+  padding: clamp(16px, 2.7vw, 25px);
+  min-width: 0;
+}
+.party-planner-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+.party-planner-label label {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.party-planner-label label > span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.party-planner-label svg { color: #b49aff; flex-shrink: 0; }
+.party-planner-label select {
+  color: #f4f5fb;
+  background: #0c0e16;
+  border: 1px solid #343747;
+  border-radius: 8px;
+  padding: 8px 10px;
+  min-height: 44px;
+  min-width: 0;
+  width: 100%;
+  color-scheme: dark;
+}
+.party-planner-mode {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 9px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.party-planner-mode legend {
+  margin-bottom: 9px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.party-planner-mode label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #ffffff16;
+  background: #0e1018;
+  border-radius: 9px;
+  padding: 13px;
+  cursor: pointer;
+}
+.party-planner-mode label:has(input:checked) {
+  background: #211b32;
+  border-color: #9b75f2;
+}
+.party-planner-mode input {
+  margin: 0;
+  accent-color: #a88aff;
+  min-width: 18px;
+  height: 18px;
+}
+.party-planner-mode b, .party-planner-mode small { display: block; }
+.party-planner-mode b { font-size: 13px; }
+.party-planner-mode small { color: #b4b6c8; font-size: 11px; margin-top: 4px; }
+.party-planner-note {
+  grid-column: 1 / -1;
+  color: #a7abbd;
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 0;
+}
+.party-planner-result-heading {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 15px;
+}
+.party-planner-result-heading > h3 {
+  font-size: 14px;
+  margin: 0;
+}
+.party-planner-result-heading > p {
+  margin: 0;
+  font-size: 13px;
+  color: #b4b6c8;
+}
+.party-planner-result-heading > p strong {
+  color: #c3adff;
+  font-size: 20px;
+}
+.party-planner-options {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 14px;
+  display: grid;
+  gap: 9px;
+}
+.party-planner-option {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 10px;
+  background: #0e1018;
+  border: 1px solid #ffffff12;
+  border-radius: 9px;
+}
+.party-planner-option-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  color: #b69aff;
+  background: #26203b;
+  border-radius: 8px;
+}
+.party-planner-option-details { min-width: 0; }
+.party-planner-option-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.party-planner-option-name strong { font-size: 13px; overflow-wrap: anywhere; }
+.party-planner-badge {
+  color: #83e9c2;
+  background: #20372f;
+  border-radius: 5px;
+  padding: 3px 6px;
+  font-weight: 800;
+  font-size: 10px;
+}
+.party-planner-option-details > span,
+.party-planner-option-details > small {
+  display: block;
+  font-size: 11px;
+  color: #a7abbd;
+  margin-top: 6px;
+  line-height: 1.4;
+}
+.party-planner-option-cost {
+  min-width: 0;
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+.party-planner-option-cost > strong {
+  font-size: 16px;
+  color: #c3adff;
+  text-align: right;
+}
+.party-planner-option-cost .btn {
+  min-height: 42px;
+  font-size: 11px;
+  padding: 9px 10px;
+  gap: 5px;
+  text-align: center;
+}
+.party-planner :is(button, select, input):focus-visible {
+  outline: 2px solid #bba8ff;
+  outline-offset: 3px;
+}
+@media (max-width: 850px) {
+  .party-planner-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .party-planner { padding-top: 42px; padding-bottom: 65px; }
+  .party-planner-option {
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: 9px;
+  }
+  .party-planner-option-cost {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .party-planner-option-cost > strong { text-align: left; }
+}
+@media (max-width: 340px) {
+  .party-planner-controls { grid-template-columns: 1fr; }
+}

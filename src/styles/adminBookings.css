@@ -1,0 +1,176 @@
+
+/* Контейнер управления бронированиями */
+.admin-bookings {
+  margin-bottom: 24px;
+  min-width: 0;
+}
+
+/* Шесть карточек статистики */
+.admin-booking-stats {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.admin-booking-stats .admin-stat:nth-child(3) b {
+  color: #b49aff;
+}
+
+.admin-booking-stats .admin-stat:nth-child(4) b {
+  color: #57e2ad;
+}
+
+.admin-booking-stats .admin-stat:nth-child(5) b {
+  color: #8ca9df;
+}
+
+.admin-booking-stats .admin-stat:nth-child(6) b {
+  color: #ef94a8;
+}
+
+/* Панель фильтрации */
+.admin-booking-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding: 20px;
+  border-bottom: 1px solid var(--line);
+  align-items: end;
+}
+
+.admin-booking-filters .field-label {
+  margin: 0;
+  font-size: 11px;
+}
+
+.admin-booking-filters input,
+.admin-booking-filters select {
+  min-width: 0;
+  font-size: 12px;
+}
+
+.admin-booking-filters .btn {
+  min-height: 43px;
+}
+
+/* Цветовые состояния бронирований */
+.admin-bookings .booking-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.admin-bookings .status-upcoming {
+  background: #29213d;
+  border-color: #9b6cff45;
+  color: #c4aaff;
+}
+
+.admin-bookings .status-active {
+  background: #17352b;
+  border-color: #57e2ad45;
+  color: #57e2ad;
+}
+
+.admin-bookings .status-completed {
+  background: #202b39;
+  border-color: #8ca9df35;
+  color: #a5c9f8;
+}
+
+.admin-bookings .status-cancelled {
+  background: #38212c;
+  border-color: #ef94a845;
+  color: #ef94a8;
+}
+
+/* Таблица */
+.admin-bookings table {
+  min-width: 920px;
+}
+
+.admin-bookings td {
+  font-size: 11px;
+}
+
+.admin-bookings td b {
+  font-size: 12px;
+}
+
+.admin-bookings td small {
+  font-size: 10px;
+}
+
+.admin-bookings .admin-booking-cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  height: auto;
+  padding: 9px 12px;
+  white-space: nowrap;
+}
+
+.admin-bookings button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Постраничная навигация */
+.admin-booking-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 20px;
+  color: #a6a8b7;
+  font-size: 11px;
+}
+
+.admin-booking-pagination > span:first-child {
+  margin-right: auto;
+}
+
+.admin-booking-pagination .btn {
+  padding: 9px 12px;
+}
+
+/* Адаптация под планшеты */
+@media (max-width: 1000px) {
+  .admin-booking-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Адаптация под смартфоны */
+@media (max-width: 680px) {
+  .admin-booking-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-booking-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 14px;
+    gap: 10px;
+  }
+
+  .admin-bookings .table-heading {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .admin-booking-pagination {
+    justify-content: center;
+  }
+
+  .admin-booking-pagination > span:first-child {
+    width: 100%;
+    margin: 0;
+    text-align: center;
+  }
+}

@@ -3,3 +3,9 @@ dist
 .env
 .env.*
 *.bak*
+
+# Local Supabase files
+supabase/.temp/
+
+# Manual financial tests
+tests/manual-*.mjs

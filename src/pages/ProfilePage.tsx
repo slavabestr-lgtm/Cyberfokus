@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { ArrowLeft, CalendarDays, Clock3, ImagePlus, LogOut, Save, Shield, Upload, User } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Clock3, ImagePlus, LogOut, Save, Shield, Upload, User, Wallet } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { rooms } from '../data/rooms'
+import { WalletHistory } from '../components/WalletHistory'
 import type { Booking } from '../App'
 
 interface ProfileData {
@@ -15,6 +16,9 @@ interface ProfileData {
 interface ProfilePageProps {
   session: Session | null
   bookings: Booking[]
+  isAdmin: boolean
+  onCancelBooking: (id: string) => Promise<boolean>
+  cancellationBalanceRefresh?: number
   onBack: () => void
   onOpenAuth: () => void
   onOpenBooking: () => void
@@ -27,6 +31,9 @@ const MAX_FILE_MB = 5
 export function ProfilePage({
   session,
   bookings,
+  isAdmin,
+  onCancelBooking,
+  cancellationBalanceRefresh = 0,
   onBack,
   onOpenAuth,
   onOpenBooking,
@@ -43,6 +50,139 @@ export function ProfilePage({
   const [saving, setSaving] = useState(false)
   const [uploadingField, setUploadingField] = useState<'avatar_url' | 'cover_url' | null>(null)
   const [error, setError] = useState('')
+
+  const [wallet, setWallet] = useState<{
+    userId: string
+    balance: number | null
+    error: boolean
+  } | null>(null)
+
+  const [cancellingId, setCancellingId] = useState<string | null>(null)
+  const [walletRefresh, setWalletRefresh] = useState(0)
+  const [cancelClock, setCancelClock] = useState(Date.now())
+
+  useEffect(() => {
+    const timer = window.setInterval(
+      () => setCancelClock(Date.now()), 1000
+    )
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const isBookingCompleted = (item: Booking) => {
+    const start = Date.parse(
+      item.date + 'T' + item.time + ':00+05:00'
+    )
+    const end = start + item.hours * 3600000
+    return Number.isFinite(end) && end <= cancelClock
+  }
+
+  const canCancelBooking = (item: Booking) => {
+    const start = Date.parse(
+      item.date + 'T' + item.time + ':00+05:00'
+    )
+    const end = start + item.hours * 3600000
+
+    if (!Number.isFinite(end) || end <= cancelClock) {
+      return false
+    }
+
+    return isAdmin || start - cancelClock >= 3600000
+  }
+
+  const handleCancelBooking = async (item: Booking) => {
+    if (cancellingId || !canCancelBooking(item)) return
+
+    const percent = isAdmin ? 100 : 75
+
+    const confirmed = window.confirm(
+      'Отменить бронирование ' + item.target + '?\n\n' +
+      'На внутренний баланс вернётся ' + percent +
+      '% оплаченной стоимости.'
+    )
+
+    if (!confirmed) return
+
+    setCancellingId(item.id)
+
+    try {
+      await onCancelBooking(item.id)
+    } finally {
+      setWalletRefresh(current => current + 1)
+      setCancellingId(null)
+    }
+  }
+
+  const walletUserId = session?.user.id
+
+  // Загружаем личный баланс из Supabase
+  useEffect(() => {
+    setWallet(null)
+
+    if (!walletUserId) return
+
+    let active = true
+    let busy = false
+
+    const loadWallet = async () => {
+      if (busy) return
+      busy = true
+
+      try {
+        const { data, error } = await supabase
+          .from('wallets')
+          .select('balance_kopecks')
+          .eq('user_id', walletUserId)
+          .single()
+
+        if (!active) return
+
+        const balance = Number(data?.balance_kopecks)
+
+        if (error || !data ||
+            !Number.isSafeInteger(balance) ||
+            balance < 0) {
+          throw new Error('Ошибка загрузки баланса')
+        }
+
+        setWallet({
+          userId: walletUserId,
+          balance,
+          error: false,
+        })
+      } catch {
+        if (active) {
+          setWallet({
+            userId: walletUserId,
+            balance: null,
+            error: true,
+          })
+        }
+      } finally {
+        busy = false
+      }
+    }
+
+    void loadWallet()
+
+    const timer = window.setInterval(loadWallet, 10000)
+
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
+  }, [walletUserId, walletRefresh, cancellationBalanceRefresh])
+
+  const currentWallet =
+    wallet?.userId === walletUserId ? wallet : null
+
+  const balanceLabel = currentWallet?.error
+    ? 'Недоступен'
+    : currentWallet?.balance == null
+      ? 'Загрузка...'
+      : new Intl.NumberFormat('ru-RU', {
+          style: 'currency',
+          currency: 'RUB',
+        }).format(currentWallet.balance / 100)
 
   useEffect(() => {
     if (!session?.user) return
@@ -325,6 +465,93 @@ export function ProfilePage({
           </div>
         </section>
 
+        {/* Личный баланс пользователя */}
+        <section
+          style={{
+            borderRadius: 22,
+            padding: 24,
+            marginBottom: 24,
+            background: 'linear-gradient(135deg, #211735, #11131f)',
+            border: '1px solid rgba(139,92,246,0.35)',
+          }}
+        >
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            marginBottom: 18,
+          }}>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 44,
+              height: 44,
+              borderRadius: 12,
+              background: 'rgba(139,92,246,0.18)',
+              color: '#a78bfa',
+            }}>
+              <Wallet size={23} />
+            </div>
+
+            <span style={{
+              color: '#c4b5fd',
+              fontSize: 13,
+              fontWeight: 700,
+              letterSpacing: 1.2,
+            }}>
+              ЛИЧНЫЙ БАЛАНС
+            </span>
+
+            <Shield
+              size={20}
+              style={{
+                marginLeft: 'auto',
+                color: '#4ade80',
+              }}
+            />
+          </div>
+
+          <div style={{
+            fontSize: 'clamp(26px, 5vw, 36px)',
+            fontWeight: 800,
+            color: '#f4f6fb',
+            marginBottom: 6,
+          }}>
+            {balanceLabel}
+          </div>
+
+          <p style={{
+            color: '#9ca3af',
+            fontSize: 14,
+          }}>
+            Тестовые средства
+          </p>
+
+          {currentWallet?.error && (
+            <p className="form-error">
+              Не удалось загрузить баланс.
+              Повторная попытка через несколько секунд.
+            </p>
+          )}
+
+          <div style={{
+            borderTop: '1px solid rgba(255,255,255,0.08)',
+            marginTop: 18,
+            paddingTop: 14,
+            color: '#9ca3af',
+            fontSize: 13,
+          }}>
+            Пополнение баланса пока недоступно
+          </div>
+        </section>
+
+        <WalletHistory
+          key={session.user.id}
+          userId={session.user.id}
+          refresh={walletRefresh + cancellationBalanceRefresh}
+        />
+
         <section
           style={{
             borderRadius: 22,
@@ -375,9 +602,50 @@ export function ProfilePage({
                         </span>
                       </span>
                     </div>
-                    <span style={{ fontSize: 12, color: '#a78bfa', fontWeight: 600 }}>
-                      Оформлено: {item.created}
-                    </span>
+                    <div style={{
+                      display: 'grid',
+                      gap: 8,
+                      justifyItems: 'start'
+                    }}>
+                      <span style={{
+                        fontSize: 12,
+                        color: '#a78bfa',
+                        fontWeight: 600
+                      }}>
+                        Оформлено: {item.created}
+                      </span>
+
+                      <button
+                        type="button"
+                        disabled={cancellingId !== null || !canCancelBooking(item)}
+                        onClick={() => void handleCancelBooking(item)}
+                        style={{
+                          padding: '9px 14px',
+                          borderRadius: 10,
+                          border: '1px solid rgba(248,113,113,0.35)',
+                          background: 'rgba(239,68,68,0.08)',
+                          color: '#f87171',
+                          fontSize: 13,
+                          fontWeight: 600,
+                          cursor: canCancelBooking(item) && !cancellingId
+                            ? 'pointer' : 'not-allowed',
+                          opacity: canCancelBooking(item) && !cancellingId
+                            ? 1 : 0.5
+                        }}
+                      >
+                        {cancellingId === item.id
+                          ? 'Отменяем…'
+                          : 'Отменить бронирование'}
+                      </button>
+
+                      {!canCancelBooking(item) && (
+                        <small style={{ color: '#9ca3af', fontSize: 12 }}>
+                          {isBookingCompleted(item)
+                            ? 'Игровая сессия завершена'
+                            : 'Срок самостоятельной отмены истёк'}
+                        </small>
+                      )}
+                    </div>
                   </div>
                 )
               })}
@@ -407,7 +675,7 @@ export function ProfilePage({
                   type="text"
                   value={profile.username}
                   onChange={(e) => setProfile((p) => ({ ...p, username: e.target.value }))}
-                  placeholder="Например, CyberDanil"
+                  placeholder="Например, CyberPlayer"
                 />
               </label>
 

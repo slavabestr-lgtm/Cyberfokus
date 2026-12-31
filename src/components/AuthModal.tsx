@@ -2,6 +2,56 @@ import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { X, LogOut, UserCheck, Mail } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { Turnstile } from './Turnstile'
+
+// Проверяем пароль только при регистрации
+const MIN_PASSWORD_LENGTH = 10
+
+function validatePassword(password: string): string {
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return 'Пароль должен содержать минимум 10 символов.'
+  }
+  if (!/[A-Z]/.test(password)) {
+    return 'Добавьте хотя бы одну заглавную латинскую букву (A-Z).'
+  }
+  if (!/[a-z]/.test(password)) {
+    return 'Добавьте хотя бы одну строчную латинскую букву (a-z).'
+  }
+  if (!/[0-9]/.test(password)) {
+    return 'Добавьте хотя бы одну цифру (0-9).'
+  }
+  return ''
+}
+
+// Понятные сообщения об ошибках авторизации
+function translateAuthError(err: unknown): string {
+  const message = err instanceof Error
+    ? err.message.toLowerCase()
+    : ''
+
+  if (message.includes('invalid login credentials')) {
+    return 'Неверный email или пароль.'
+  }
+  if (message.includes('email not confirmed')) {
+    return 'Подтвердите email по ссылке из письма.'
+  }
+  if (message.includes('password should') || message.includes('weak password')) {
+    return 'Пароль должен содержать минимум 10 символов, заглавную и строчную латинские буквы и цифру.'
+  }
+  if (message.includes('rate limit') || message.includes('security purposes') || message.includes('too many requests')) {
+    return 'Слишком много попыток. Попробуйте немного позже.'
+  }
+  if (message.includes('already registered')) {
+    return 'Не удалось зарегистрироваться. Попробуйте войти в аккаунт.'
+  }
+  if (message.includes('invalid email') || message.includes('email address')) {
+    return 'Проверьте правильность email.'
+  }
+  if (message.includes('fetch') || message.includes('network')) {
+    return 'Ошибка подключения. Проверьте интернет.'
+  }
+  return 'Не удалось выполнить авторизацию. Попробуйте позже.'
+}
 
 interface ProfileData {
   username: string
@@ -24,6 +74,8 @@ export function AuthModal({ session, onClose, onToast }: AuthModalProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
+  const [captchaToken, setCaptchaToken] = useState('')
+  const [captchaAttempt, setCaptchaAttempt] = useState(0)
 
   const [profile, setProfile] = useState<ProfileData>({
     username: '',
@@ -72,6 +124,21 @@ export function AuthModal({ session, onClose, onToast }: AuthModalProps) {
       return
     }
 
+    if (mode === 'register') {
+      const passwordError = validatePassword(password)
+      if (passwordError) {
+        setError(passwordError)
+        return
+      }
+    }
+
+    if (loading) return
+
+    if (!captchaToken) {
+      setError('\u041f\u0440\u043e\u0439\u0434\u0438\u0442\u0435 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0443 \u0431\u0435\u0437\u043e\u043f\u0430\u0441\u043d\u043e\u0441\u0442\u0438.')
+      return
+    }
+
     setLoading(true)
     try {
       if (mode === 'register') {
@@ -79,6 +146,7 @@ export function AuthModal({ session, onClose, onToast }: AuthModalProps) {
           email: email.trim(),
           password,
           options: {
+            captchaToken,
             emailRedirectTo: `${window.location.origin}/`,
             data: {
               username: username.trim() || email.split('@')[0],
@@ -92,14 +160,17 @@ export function AuthModal({ session, onClose, onToast }: AuthModalProps) {
         const { error: signInError } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
+          options: { captchaToken },
         })
         if (signInError) throw signInError
         onToast('Вход выполнен')
         onClose()
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Ошибка авторизации')
+      setError(translateAuthError(err))
     } finally {
+      setCaptchaToken('')
+      setCaptchaAttempt((n) => n + 1)
       setLoading(false)
     }
   }
@@ -194,7 +265,7 @@ export function AuthModal({ session, onClose, onToast }: AuthModalProps) {
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Например, CyberDanil"
+                  placeholder="Например, CyberPlayer"
                 />
               </label>
             )}
@@ -215,14 +286,28 @@ export function AuthModal({ session, onClose, onToast }: AuthModalProps) {
               <input
                 type="password"
                 required
-                minLength={6}
+                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Минимум 6 символов"
+                onChange={(e) => {
+                  setPassword(e.target.value)
+                  setError('')
+                }}
+                placeholder={mode === 'register' ? 'Придумайте пароль' : 'Введите пароль'}
+                aria-describedby={mode === 'register' ? 'password-requirements' : undefined}
               />
+              {mode === 'register' && (
+                <small id="password-requirements" style={{ opacity: 0.8, lineHeight: 1.5 }}>
+                  Минимум 10 символов, заглавная и строчная латинские буквы, цифра.
+                </small>
+              )}
             </label>
 
             {error && <p className="form-error">{error}</p>}
+            <Turnstile
+              key={`${mode}-${captchaAttempt}`}
+              onToken={setCaptchaToken}
+            />
+
             {info && <p className="form-disclaimer">{info}</p>}
 
             <button type="submit" className="btn btn-primary submit-booking" disabled={loading}>
